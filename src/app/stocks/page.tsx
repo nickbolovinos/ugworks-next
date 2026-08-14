@@ -64,7 +64,7 @@ interface TotalHoldings {
 
 interface SortableStockCardProps {
 	item: Stock;
-	index: number;
+	position: number;
 	refresh: number;
 	onUpdate: (item: Stock) => void;
 	onRemove: (item: Stock) => void;
@@ -73,6 +73,56 @@ interface SortableStockCardProps {
 }
 
 const sortStocks = (items: Stock[]) => [...items].sort((a, b) => a.index - b.index);
+
+const reorderStocksByFinalIndex = (items: Stock[], activeId: string, toIndex: number) => {
+	const fromIndex = items.findIndex(stock => String(stock.uid) === String(activeId));
+
+	if (fromIndex === -1 || toIndex < 0 || toIndex >= items.length || fromIndex === toIndex) {
+		return null;
+	}
+
+	const reorderedItems = [...items];
+	const [movedStock] = reorderedItems.splice(fromIndex, 1);
+	reorderedItems.splice(toIndex, 0, movedStock);
+	return reorderedItems;
+};
+
+const getDragEntityId = (entity: unknown) => {
+	if (!entity || typeof entity !== 'object') {
+		return null;
+	}
+
+	const candidate = entity as {
+		id?: string | number;
+		data?: { uid?: string | number; stock?: { uid?: string | number } };
+	};
+
+	if (candidate.id != null) {
+		return String(candidate.id);
+	}
+
+	if (candidate.data?.stock?.uid != null) {
+		return String(candidate.data.stock.uid);
+	}
+
+	if (candidate.data?.uid != null) {
+		return String(candidate.data.uid);
+	}
+
+	return null;
+};
+
+// @dnd-kit's OptimisticSortingPlugin reorders sortable entities live during
+// the drag, so by dragend the dragged item's own `index` is already its
+// final settled position (`operation.target` is unreliable/null by then).
+const getSortableFinalIndex = (entity: unknown): number | null => {
+	if (!entity || typeof entity !== 'object') {
+		return null;
+	}
+
+	const index = (entity as { index?: unknown }).index;
+	return typeof index === 'number' ? index : null;
+};
 
 const createStockUid = () => {
 	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -141,10 +191,10 @@ const loadStocksFromStorage = (): Stock[] | null => {
 	}
 };
 
-const SortableStockCard = ({ item, index, refresh, onUpdate, onRemove, setStockData, getMarketStatus }: SortableStockCardProps) => {
+const SortableStockCard = ({ item, position, refresh, onUpdate, onRemove, setStockData, getMarketStatus }: SortableStockCardProps) => {
 	const { handleRef, ref, isDragging } = useSortable({
 		id: item.uid,
-		index,
+		index: position,
 		data: { stock: item },
 	});
 
@@ -227,32 +277,18 @@ const StockPage = () => {
 	};
 
 	const handleDragEndActive = (event: DragEndEvent) => {
-		const activeId = event.operation?.source?.id;
-		const overId = event.operation?.target?.id;
+		const activeId = getDragEntityId(event.operation?.source);
+		const toIndex = getSortableFinalIndex(event.operation?.source);
 
-		if (activeId == null || overId == null || activeId === overId) {
+		if (activeId == null || toIndex == null) {
 			return;
 		}
 
-		const activeStockItem = activeStocks.find(s => String(s.uid) === String(activeId));
-		const overStockItem = activeStocks.find(s => String(s.uid) === String(overId));
+		const reorderedSection = reorderStocksByFinalIndex(activeStocks, activeId, toIndex);
 
-		if (!activeStockItem || !overStockItem) {
+		if (!reorderedSection) {
 			return;
 		}
-
-		const orderedSectionStocks = activeStocks;
-		const fromIndex = orderedSectionStocks.findIndex(stock => String(stock.uid) === String(activeId));
-		const toIndex = orderedSectionStocks.findIndex(stock => String(stock.uid) === String(overId));
-
-		if (fromIndex === -1 || toIndex === -1) {
-			return;
-		}
-
-		const reorderedSection = [...orderedSectionStocks];
-		const [movedStock] = reorderedSection.splice(fromIndex, 1);
-		const adjustedIndex = toIndex > fromIndex ? toIndex - 1 : toIndex;
-		reorderedSection.splice(adjustedIndex, 0, movedStock);
 
 		const otherSection = soldStocks;
 		const nextStocks = persistAndSaveStocks([...reorderedSection, ...otherSection]);
@@ -260,32 +296,18 @@ const StockPage = () => {
 	};
 
 	const handleDragEndSold = (event: DragEndEvent) => {
-		const activeId = event.operation?.source?.id;
-		const overId = event.operation?.target?.id;
+		const activeId = getDragEntityId(event.operation?.source);
+		const toIndex = getSortableFinalIndex(event.operation?.source);
 
-		if (activeId == null || overId == null || activeId === overId) {
+		if (activeId == null || toIndex == null) {
 			return;
 		}
 
-		const activeStockItem = soldStocks.find(s => String(s.uid) === String(activeId));
-		const overStockItem = soldStocks.find(s => String(s.uid) === String(overId));
+		const reorderedSection = reorderStocksByFinalIndex(soldStocks, activeId, toIndex);
 
-		if (!activeStockItem || !overStockItem) {
+		if (!reorderedSection) {
 			return;
 		}
-
-		const orderedSectionStocks = soldStocks;
-		const fromIndex = orderedSectionStocks.findIndex(stock => String(stock.uid) === String(activeId));
-		const toIndex = orderedSectionStocks.findIndex(stock => String(stock.uid) === String(overId));
-
-		if (fromIndex === -1 || toIndex === -1) {
-			return;
-		}
-
-		const reorderedSection = [...orderedSectionStocks];
-		const [movedStock] = reorderedSection.splice(fromIndex, 1);
-		const adjustedIndex = toIndex > fromIndex ? toIndex - 1 : toIndex;
-		reorderedSection.splice(adjustedIndex, 0, movedStock);
 
 		const otherSection = activeStocks;
 		const nextStocks = persistAndSaveStocks([...otherSection, ...reorderedSection]);
@@ -374,12 +396,12 @@ const StockPage = () => {
 				<DragDropProvider onDragEnd={handleDragEndActive}>
 					<h2 className="mt-4">Active Stocks</h2>
 					<div className="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4 my-4">
-						{activeStocks.map((item) => {
+						{activeStocks.map((item, position) => {
 							return (
 								<SortableStockCard
 									key={item.uid}
 									item={item}
-									index={item.index}
+									position={position}
 									refresh={refreshKey}
 									setStockData={getStockData}
 									onUpdate={updateStock}
@@ -396,12 +418,12 @@ const StockPage = () => {
 						<hr className="my-5" />
 						<h2>Sold Stocks</h2>
 						<div className="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4 my-4">
-							{soldStocks.map((item) => {
+							{soldStocks.map((item, position) => {
 								return (
 									<SortableStockCard
 										key={item.uid}
 										item={item}
-										index={item.index}
+										position={position}
 										refresh={refreshKey}
 										setStockData={getStockData}
 										onUpdate={updateStock}
