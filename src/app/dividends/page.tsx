@@ -1,15 +1,10 @@
 // Dividends Page Component
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useSelector, useDispatch } from 'react-redux';
+import { useState } from 'react';
 import { formatCurrency } from '@/lib/utils';
-import { RootState } from '@/app/store';
 
 const DividendsPage = () => {
-	const dispatch = useDispatch();
-	const dividends = useSelector((state: RootState) => state);
-
 	const [stockName, setStockName] = useState('XDTE');
 	const [sharePrice, setSharePrice] = useState<number>(43.25);
 	const [dividendPerShare, setDividendPerShare] = useState<number>(0.25);
@@ -26,8 +21,6 @@ const DividendsPage = () => {
 		totalValue: number;
 		retirementIncome: number;
 	}>(null);
-
-	const DIVIDENDS_KEY = 'dividends';
 
 	const calculate = () => {
 		if (
@@ -80,10 +73,6 @@ const DividendsPage = () => {
 		});
 
 	};
-
-	useEffect(() => {
-		localStorage.setItem(DIVIDENDS_KEY, JSON.stringify(dividends));
-	}, [dispatch, dividends]);
 
 	return (
 		<main className="max-w-xl mx-auto p-6">
