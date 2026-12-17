@@ -10,6 +10,8 @@ const subscribers = new Map();
 export const useStockData = (localStore, refresh, getMarketStatus) => {
 	const [data, setData] = useState(null);
 	const [lastSalePrice, setLastSalePrice] = useState(null);
+	const [error, setError] = useState(null);
+	const [retryAttempt, setRetryAttempt] = useState(0);
 	const isMountedRef = useRef(true);
 	const symbolRef = useRef(localStore?.symbol);
 	const lastRefreshRef = useRef(refresh);
@@ -40,6 +42,7 @@ export const useStockData = (localStore, refresh, getMarketStatus) => {
 		if (!isMountedRef.current) return;
 		
 		setData(stockData);
+		setError(stockData ? null : 'The stock quote could not be loaded.');
 		if (stockData?.primaryData?.lastSalePrice) {
 			setLastSalePrice(makeNumeric(stockData.primaryData.lastSalePrice));
 		}
@@ -55,6 +58,7 @@ export const useStockData = (localStore, refresh, getMarketStatus) => {
 		if (!symbol) {
 			setData(null);
 			setLastSalePrice(null);
+			setError(null);
 			return;
 		}
 
@@ -84,14 +88,14 @@ export const useStockData = (localStore, refresh, getMarketStatus) => {
 		requestsInFlight.set(symbol, true);
 
 		const makeRequest = () => {
-			const apiURL = (typeof window !== 'undefined' && window.location.host.indexOf('local') > -1) 
-				? 'http://localhost:3001/api/stockticker' 
-				: '/api/stockticker/';
+			const isLocalhost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+			const apiURL = isLocalhost ? 'http://localhost:3500/api/stockticker' : '/api/stockticker';
 
 			console.log(`Fetching data for ${symbol}`);
+			setError(null);
 
 			axios
-				.post(apiURL, localStore)
+				.post(apiURL, localStore, { timeout: 12000 })
 				.then((response) => {
 					const responseData = response.data.data;
 					const status = response.data.status;
@@ -111,7 +115,11 @@ export const useStockData = (localStore, refresh, getMarketStatus) => {
 						}
 
 						// Max retries reached
-						console.error(`API error for ${symbol}: ${status?.bCodeMessage?.[0]?.errorMessage || 'Unknown error'}. Max retries reached.`);
+						const errorMessage = status?.bCodeMessage?.[0]?.errorMessage || 'No quote data was returned.';
+						console.error(`API error for ${symbol}: ${errorMessage}. Max retries reached.`);
+						if (isMountedRef.current && symbolRef.current === symbol) {
+							setError(errorMessage);
+						}
 						
 						// Notify subscribers of final failure
 						const subs = subscribers.get(symbol);
@@ -168,10 +176,14 @@ export const useStockData = (localStore, refresh, getMarketStatus) => {
 				})
 				.catch((error) => {
 					console.error(`Network error fetching data for ${symbol}:`, error);
+					if (isMountedRef.current && symbolRef.current === symbol) {
+						setError(error.response?.data?.message || 'Unable to reach the stock quote service.');
+					}
 					
 					// Notify subscribers of error
 					const subs = subscribers.get(symbol);
 					if (subs) {
+						subs.forEach(callback => callback(null));
 						subscribers.delete(symbol);
 					}
 					
@@ -181,9 +193,14 @@ export const useStockData = (localStore, refresh, getMarketStatus) => {
 
 		makeRequest();
 
-	}, [refresh, localStore, handleDataUpdate]);
+	}, [refresh, localStore, handleDataUpdate, retryAttempt]);
 
-	return { data, lastSalePrice };
+	const retry = () => {
+		shouldBypassCacheRef.current = true;
+		setRetryAttempt((attempt) => attempt + 1);
+	};
+
+	return { data, lastSalePrice, error, retry };
 };
 
 // Function to clear cache (useful for testing or manual refresh)

@@ -5,7 +5,7 @@ import YourHoldings from '@/components/ui/YourHoldings';
 import { useStockData } from '@/hooks/useStockData';
 
 const StockTicker = ({ localStore, refresh, onUpdate, onRemove, setStockData, getMarketStatus, handleRef }) => {
-	const { data, lastSalePrice } = useStockData(localStore, refresh, getMarketStatus);
+	const { data, lastSalePrice, error, retry } = useStockData(localStore, refresh, getMarketStatus);
 
 	const removeStock = () => {
 		onRemove(localStore); // Notify the parent to remove this item
@@ -14,9 +14,16 @@ const StockTicker = ({ localStore, refresh, onUpdate, onRemove, setStockData, ge
 	if (!data) {
 		return (
 			<div className="d-flex justify-content-center">
-				<div className="spinner-border m-5" role="status">
-					<span className="visually-hidden">Loading...</span>
-				</div>
+				{error ? (
+					<div className="alert alert-warning m-3" role="alert">
+						{error}{' '}
+						<button className="btn btn-sm btn-outline-secondary" onClick={retry}>Retry</button>
+					</div>
+				) : (
+					<div className="spinner-border m-5" role="status">
+						<span className="visually-hidden">Loading...</span>
+					</div>
+				)}
 			</div>
 		);
 	}
