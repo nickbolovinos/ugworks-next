@@ -1,6 +1,6 @@
 import express from 'express'
 import cors from 'cors'
-import { registerStockTickerRoute } from './stockTickerRoute.js';
+import { registerStockTickerRoute } from './stockRoutes.js';
 
 const app = express();
 const PORT = 3001;

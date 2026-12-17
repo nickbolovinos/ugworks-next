@@ -6,7 +6,7 @@ import cors from 'cors'
 import { createHandler } from 'graphql-http/lib/use/express'
 import { buildSchema } from 'graphql'
 import dotenv from 'dotenv';
-import { registerStockTickerRoute } from './stockTickerRoute.js';
+import { registerSearchStockRoute, registerStockTickerRoute } from './stockRoutes.js';
 
 dotenv.config();
 
@@ -112,6 +112,7 @@ app.all(
 );
 
 registerStockTickerRoute(app);
+registerSearchStockRoute(app);
 
 // Start Server
 app.listen(PORT, () => {

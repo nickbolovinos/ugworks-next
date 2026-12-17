@@ -9,25 +9,46 @@ const SearchStock = ({onSelect}) => {
 	const [inputValue, setInputValue] = useState('');
 	const [showDropdown, setShowDropdown] = useState(false);
 	const dropdownRef = useRef(null);
+	const requestId = useRef(0);
 
 	const onUserEntry = (e) => {
-		const request = { 'symbol' : e.target.value };
-		setInputValue(e.target.value);
+		const symbol = e.target.value;
+		const currentRequestId = ++requestId.current;
+		setInputValue(symbol);
 
-		const apiURL = (window.location.host.indexOf('local') > -1) ? 'http://localhost:3002/api/searchstock' : '/api/searchstock/';
+		if (!symbol.trim()) {
+			setData([]);
+			setShowDropdown(false);
+			return;
+		}
+
+		const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+		const apiURL = isLocalhost ? 'http://localhost:3500/api/searchstock' : '/api/searchstock';
 
 		axios
-			.post(apiURL, request)
+			.post(apiURL, { symbol }, { timeout: 10000 })
 			.then((response) => {
-				setData(response.data.data);
-				setShowDropdown(true);
+				if (currentRequestId !== requestId.current) {
+					return;
+				}
+
+				const results = Array.isArray(response.data?.data) ? response.data.data : [];
+				setData(results);
+				setShowDropdown(results.length > 0);
 			})
 			.catch((error) => {
+				if (currentRequestId !== requestId.current) {
+					return;
+				}
+
 				console.error('Error fetching data:', error);
+				setData([]);
+				setShowDropdown(false);
 			});
 	};
 
 	const addStock = (stock) => {
+		requestId.current++;
 		onSelect(stock);
 		setInputValue('');
 		setData([]);
