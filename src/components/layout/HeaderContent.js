@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import LoginModal from '@/components/ui/LoginModal';
@@ -48,11 +47,11 @@ const HeaderContent = () => {
 				<ul id="topnav" className="row">
 					{topnav.map((item, index) => (
 						<li className="col" key={index}>
-							<Link href={item.url} className={active(item.title)} >{item.title}</Link>
+							<a href={item.url} className={active(item.title)} >{item.title}</a>
 						</li>
 					))}
 					<li className="col">
-						<Link href="#" onClick={() => setShowLoginModal(true)} >Login</Link>
+						<a href="#" onClick={() => setShowLoginModal(true)} >Login</a>
 					</li>
 					<LoginModal
 						show={showLoginModal}
@@ -62,9 +61,9 @@ const HeaderContent = () => {
 					/>
 				</ul>
 				<div id="logo">
-					<Link href="/">
+					<a href="/">
 						<Image className="img-fluid" src="/images/ugworks_logo.png" alt="logo" width="692" height="139" />
-					</Link>
+					</a>
 				</div>
 				<h2 className="d-none d-lg-block">We specialize in small businesses that need a beautiful, <br />yet functional web presence to help their business grow!</h2>
 			</div>
