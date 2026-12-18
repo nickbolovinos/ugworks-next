@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import ImageCard from '@/components/ui/ImageCard';
 import { checkLS } from '@/lib/utils';
@@ -120,7 +119,7 @@ const PortfolioPage = () => {
 			<div id="categories">
 				Sections:
 				{pages.map((row, index) => (
-					<Link key={index} href={`/portfolio/${row.page}`} className={row.aid === aid ? 'active' : 'non'} onClick={() => clickSetAid(row.aid)} >{row.title}</Link>
+					<a key={index} href={`/portfolio/${row.page}`} className={row.aid === aid ? 'active' : 'non'} onClick={() => clickSetAid(row.aid)} >{row.title}</a>
 				))}
 			</div>
 			{ data?.length > 0 ? (
